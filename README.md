@@ -2,6 +2,10 @@
 
 A full-stack DBMS university viva project powered by **MongoDB Atlas**, **Node.js + Express (native `mongodb` driver, no ORM)**, and **React + Vite + Tailwind CSS + Recharts**.
 
+## Live Deployment
+- **Frontend (Vercel)**: https://careledger-one.vercel.app/
+- **Backend API (Render)**: https://careledger-tu26.onrender.com
+
 ## Project Structure
 - `/database`
   - `seed_mongo.js` — Seeds MongoDB Atlas with 8 departments, 28 doctors, 20 rooms, 20 treatments, 350 patients, 1,750 appointments across 15 months, diagnoses, prescriptions, appointment treatments, billing, and indexes.
