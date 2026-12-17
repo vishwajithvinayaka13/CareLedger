@@ -1,0 +1,12 @@
+{
+  "name": "careledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CareLedger — Hospital Patient & Appointment Analytics (MongoDB Atlas + Express + React)",
+  "scripts": {
+    "seed:mongo": "node database/seed_mongo.js",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build"
+  }
+}
