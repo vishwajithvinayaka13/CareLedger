@@ -139,6 +139,10 @@ router.post('/', async (req, res, next) => {
     const db = await getDB();
     const {
       patient_id,
+      patient_name,
+      patient_phone,
+      patient_gender,
+      patient_city,
       doctor_id,
       room_id,
       appointment_date,
@@ -148,25 +152,17 @@ router.post('/', async (req, res, next) => {
       chief_complaint,
     } = req.body;
 
-    if (!patient_id || !doctor_id || !appointment_date || !slot_time || !chief_complaint) {
+    if ((!patient_id && !String(patient_name || '').trim()) || !doctor_id || !appointment_date || !slot_time || !chief_complaint) {
       return res.status(400).json({
-        error: 'patient_id, doctor_id, appointment_date, slot_time, and chief_complaint are required.',
+        error: 'Patient (select existing or enter a new name), doctor, date, slot time, and chief complaint are required.',
       });
     }
 
-    const pId = Number(patient_id);
     const dId = Number(doctor_id);
     const dur = Number(duration_minutes || 30);
     const normalizedTime = slot_time.length === 5 ? `${slot_time}:00` : slot_time;
 
-    const [patient, doctor] = await Promise.all([
-      db.collection('patients').findOne({ patient_id: pId }),
-      db.collection('doctors').findOne({ doctor_id: dId }),
-    ]);
-
-    if (!patient) {
-      return res.status(409).json({ error: 'Invalid patient_id: Patient record does not exist.' });
-    }
+    const doctor = await db.collection('doctors').findOne({ doctor_id: dId });
     if (!doctor) {
       return res.status(409).json({ error: 'Invalid doctor_id: Doctor record does not exist.' });
     }
@@ -174,7 +170,7 @@ router.post('/', async (req, res, next) => {
       return res.status(409).json({ error: 'Doctor is currently inactive and cannot accept new bookings.' });
     }
 
-    // Check overlapping non-cancelled appointments for same doctor & date
+    // Check overlapping non-cancelled appointments for same doctor & date BEFORE creating new patient
     const sameDayAppts = await db
       .collection('appointments')
       .find({
@@ -202,6 +198,34 @@ router.post('/', async (req, res, next) => {
         source: 'Overlap Guard',
       });
     }
+
+    let patient = null;
+    if (String(patient_name || '').trim() && !patient_id) {
+      const newPatId = await getNextSequence('patients');
+      const mrn = `CL-2026-${String(newPatId).padStart(4, '0')}`;
+      const cleanName = String(patient_name).trim();
+      patient = {
+        patient_id: newPatId,
+        mrn,
+        full_name: cleanName,
+        date_of_birth: '1995-01-01',
+        gender: ['Male', 'Female', 'Other'].includes(patient_gender) ? patient_gender : 'Other',
+        blood_group: 'O+',
+        phone: String(patient_phone || '').trim() || `+91-90${String(10000000 + newPatId).slice(-8)}`,
+        email: `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '.')}.${newPatId}@mail.in`,
+        city: String(patient_city || '').trim() || 'Bengaluru',
+        emergency_contact: 'Not provided',
+        registered_at: new Date(),
+      };
+      await db.collection('patients').insertOne(patient);
+    } else {
+      patient = await db.collection('patients').findOne({ patient_id: Number(patient_id) });
+    }
+
+    if (!patient) {
+      return res.status(409).json({ error: 'Invalid patient_id: Patient record does not exist.' });
+    }
+    const pId = patient.patient_id;
 
     const newId = await getNextSequence('appointments');
     const dept = await db.collection('departments').findOne({ department_id: doctor.department_id });

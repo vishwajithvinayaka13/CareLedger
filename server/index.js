@@ -4,6 +4,7 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const { connectDB, getDB } = require('./db');
+const authRoutes = require('./routes/auth');
 const overviewRoutes = require('./routes/overview');
 const patientsRoutes = require('./routes/patients');
 const appointmentsRoutes = require('./routes/appointments');
@@ -27,6 +28,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/overview', overviewRoutes);
 app.use('/api/patients', patientsRoutes);
 app.use('/api/appointments', appointmentsRoutes);

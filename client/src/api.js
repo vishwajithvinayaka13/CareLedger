@@ -1,10 +1,24 @@
 const rootUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const BASE = rootUrl ? `${rootUrl}/api` : '/api';
 
+export function getAuthToken() {
+  return localStorage.getItem('careledger_token') || '';
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem('careledger_token', token);
+  } else {
+    localStorage.removeItem('careledger_token');
+  }
+}
+
 export async function apiFetch(path, options = {}) {
+  const token = getAuthToken();
   const res = await fetch(`${BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     ...options,

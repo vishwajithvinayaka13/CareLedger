@@ -16,11 +16,16 @@ export default function Appointments() {
   const [rooms, setRooms] = useState([]);
 
   const [showForm, setShowForm] = useState(false);
+  const [patientMode, setPatientMode] = useState('new'); // 'new' | 'existing'
   const [form, setForm] = useState({
     patient_id: '',
+    patient_name: '',
+    patient_phone: '',
+    patient_gender: 'Male',
+    patient_city: 'Bengaluru',
     doctor_id: '',
     room_id: '',
-    appointment_date: '2026-12-14',
+    appointment_date: '2026-12-24',
     slot_time: '10:00',
     duration_minutes: 30,
     visit_type: 'New',
@@ -74,15 +79,47 @@ export default function Appointments() {
     setSuccessMsg('');
     setSubmitting(true);
     try {
+      const payload =
+        patientMode === 'new'
+          ? {
+              patient_name: form.patient_name,
+              patient_phone: form.patient_phone,
+              patient_gender: form.patient_gender,
+              patient_city: form.patient_city,
+              doctor_id: form.doctor_id,
+              room_id: form.room_id,
+              appointment_date: form.appointment_date,
+              slot_time: form.slot_time,
+              duration_minutes: form.duration_minutes,
+              visit_type: form.visit_type,
+              chief_complaint: form.chief_complaint,
+            }
+          : {
+              patient_id: form.patient_id,
+              doctor_id: form.doctor_id,
+              room_id: form.room_id,
+              appointment_date: form.appointment_date,
+              slot_time: form.slot_time,
+              duration_minutes: form.duration_minutes,
+              visit_type: form.visit_type,
+              chief_complaint: form.chief_complaint,
+            };
+
       const res = await apiFetch('/appointments', {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       setSuccessMsg(
-        `${res.message} (ID #${res.appointment?.appointment_id} · ${res.appointment?.doctor_name})`
+        `${res.message} (ID #${res.appointment?.appointment_id} · ${res.appointment?.patient_name} with ${res.appointment?.doctor_name})`
       );
-      setForm((prev) => ({ ...prev, chief_complaint: '' }));
+      setForm((prev) => ({
+        ...prev,
+        patient_name: '',
+        patient_phone: '',
+        chief_complaint: '',
+      }));
       loadAppointments();
+      apiFetch('/patients?limit=150').then((patRes) => setPatients(patRes.patients));
     } catch (err) {
       setTriggerError(err.message);
     } finally {
@@ -159,36 +196,115 @@ export default function Appointments() {
           onSubmit={handleBook}
           className="bg-white border border-[#E5E2DC] rounded-[4px] p-6 space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2DC] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-3">
             <div>
-              <h2 className="text-xl font-serif text-[#18181B]">
-                New Appointment (Stored Procedure)
-              </h2>
+              <h2 className="text-xl font-serif text-[#18181B]">Book New Appointment</h2>
               <p className="text-xs text-[#52525B]">
-                Executes <code className="font-mono text-[#0F766E]">CALL book_appointment(...)</code>{' '}
-                protected by <code className="font-mono">trg_prevent_double_booking</code>
+                Enter a new patient name or pick an existing patient record.
               </p>
+            </div>
+            <div className="inline-flex border border-[#E5E2DC] rounded-[4px] p-0.5 bg-[#FAF8F5]">
+              <button
+                type="button"
+                onClick={() => setPatientMode('new')}
+                className={`px-3 py-1 text-xs font-medium rounded-[4px] transition-colors ${
+                  patientMode === 'new'
+                    ? 'bg-white text-[#18181B] border border-[#E5E2DC]'
+                    : 'text-[#52525B]'
+                }`}
+              >
+                New Patient
+              </button>
+              <button
+                type="button"
+                onClick={() => setPatientMode('existing')}
+                className={`px-3 py-1 text-xs font-medium rounded-[4px] transition-colors ${
+                  patientMode === 'existing'
+                    ? 'bg-white text-[#18181B] border border-[#E5E2DC]'
+                    : 'text-[#52525B]'
+                }`}
+              >
+                Existing Patient
+              </button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
-                Patient
-              </label>
-              <select
-                required
-                value={form.patient_id}
-                onChange={(e) => setForm({ ...form, patient_id: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px]"
-              >
-                {patients.map((p) => (
-                  <option key={p.patient_id} value={p.patient_id}>
-                    {p.full_name} ({p.mrn})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {patientMode === 'new' ? (
+              <>
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
+                    Patient Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.patient_name}
+                    onChange={(e) => setForm({ ...form, patient_name: e.target.value })}
+                    placeholder="Enter full name"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px] focus:outline-none focus:border-[#0F766E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
+                    Phone (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.patient_phone}
+                    onChange={(e) => setForm({ ...form, patient_phone: e.target.value })}
+                    placeholder="+91-98xxxxxxxx"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px] focus:outline-none focus:border-[#0F766E]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
+                      Gender
+                    </label>
+                    <select
+                      value={form.patient_gender}
+                      onChange={(e) => setForm({ ...form, patient_gender: e.target.value })}
+                      className="w-full px-2 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px]"
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      value={form.patient_city}
+                      onChange={(e) => setForm({ ...form, patient_city: e.target.value })}
+                      placeholder="Bengaluru"
+                      className="w-full px-2 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px]"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">
+                  Patient
+                </label>
+                <select
+                  required
+                  value={form.patient_id}
+                  onChange={(e) => setForm({ ...form, patient_id: e.target.value })}
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E5E2DC] rounded-[4px]"
+                >
+                  {patients.map((p) => (
+                    <option key={p.patient_id} value={p.patient_id}>
+                      {p.full_name} ({p.mrn})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs uppercase tracking-wider text-[#52525B] mb-1">

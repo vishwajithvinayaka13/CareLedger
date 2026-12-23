@@ -12,6 +12,7 @@
  */
 
 const { connectDB, closeDB } = require('../server/db');
+const { hashPassword } = require('../server/utils/auth');
 
 // Deterministic PRNG (Mulberry32)
 let seed = 20261213;
@@ -285,6 +286,8 @@ async function runSeed() {
     'prescriptions',
     'appointment_treatments',
     'billing',
+    'users',
+    'sessions',
     'counters',
   ];
 
@@ -313,8 +316,8 @@ async function runSeed() {
     };
   });
 
-  // Patients
-  const NUM_PATIENTS = 350;
+  // Patients (compact: 120)
+  const NUM_PATIENTS = 120;
   const usedPhones = new Set();
   const patientsDocs = [];
   for (let i = 1; i <= NUM_PATIENTS; i++) {
@@ -367,8 +370,8 @@ async function runSeed() {
   });
 
   const occupied = new Set();
-  const frequentPatients = Array.from({ length: 65 }, (_, i) => i + 1);
-  const TARGET_APPOINTMENTS = 1750;
+  const frequentPatients = Array.from({ length: 28 }, (_, i) => i + 1);
+  const TARGET_APPOINTMENTS = 320;
 
   const apptDocs = [];
   const diagDocs = [];
@@ -387,8 +390,8 @@ async function runSeed() {
     if (r < 0.06) {
       daysOffset = randInt(1, 10);
     } else {
-      const skew = Math.pow(rand(), 1.18);
-      daysOffset = -Math.floor(skew * 455);
+      const skew = Math.pow(rand(), 1.12);
+      daysOffset = -Math.floor(skew * 185);
     }
     const apptDateObj = new Date(TODAY.getTime() + daysOffset * 86400000);
     const apptDate = formatDate(apptDateObj);
@@ -514,6 +517,26 @@ async function runSeed() {
     apptId++;
   }
 
+  // Users (demo login accounts stored with salted scrypt password hashes)
+  const usersDocs = [
+    {
+      user_id: 1,
+      full_name: 'Dr. Rajeshwar Kulkarni',
+      email: 'admin@careledger.in',
+      password_hash: hashPassword('admin123'),
+      role: 'Admin',
+      created_at: new Date(),
+    },
+    {
+      user_id: 2,
+      full_name: 'Priya Nair',
+      email: 'reception@careledger.in',
+      password_hash: hashPassword('staff123'),
+      role: 'Receptionist',
+      created_at: new Date(),
+    },
+  ];
+
   // Insert all collections
   await db.collection('departments').insertMany(departmentsData);
   await db.collection('doctors').insertMany(doctorsDocs);
@@ -525,11 +548,14 @@ async function runSeed() {
   await db.collection('prescriptions').insertMany(prescDocs);
   await db.collection('appointment_treatments').insertMany(apptTreatDocs);
   await db.collection('billing').insertMany(billDocs);
+  await db.collection('users').insertMany(usersDocs);
 
   // Set sequence counters
   await db.collection('counters').insertMany([
+    { _id: 'patients', seq: patientsDocs.length },
     { _id: 'appointments', seq: apptDocs.length },
     { _id: 'billing', seq: billDocs.length },
+    { _id: 'users', seq: usersDocs.length },
   ]);
 
   // Create indexes for fast queries & uniqueness
@@ -552,9 +578,14 @@ async function runSeed() {
     db.collection('appointment_treatments').createIndex({ appointment_id: 1, treatment_id: 1 }, { unique: true }),
     db.collection('billing').createIndex({ appointment_id: 1 }, { unique: true }),
     db.collection('billing').createIndex({ payment_status: 1 }),
+    db.collection('users').createIndex({ user_id: 1 }, { unique: true }),
+    db.collection('users').createIndex({ email: 1 }, { unique: true }),
+    db.collection('sessions').createIndex({ token: 1 }, { unique: true }),
+    db.collection('sessions').createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
   ]);
 
   console.log('Seed completed successfully:');
+  console.log(`- Users: ${usersDocs.length} (admin@careledger.in / admin123, reception@careledger.in / staff123)`);
   console.log(`- Departments: ${departmentsData.length}`);
   console.log(`- Doctors: ${doctorsDocs.length}`);
   console.log(`- Rooms: ${roomsData.length}`);
