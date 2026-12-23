@@ -10,20 +10,23 @@ import Insights from './pages/Insights';
 import SqlLab from './pages/SqlLab';
 import Design from './pages/Design';
 
-const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'patients', label: 'Patients' },
-  { id: 'appointments', label: 'Appointments' },
-  { id: 'doctors', label: 'Doctors' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'sqllab', label: 'SQL Lab' },
-  { id: 'design', label: 'Design' },
+const ALL_TABS = [
+  { id: 'overview', label: 'Overview', adminOnly: false },
+  { id: 'patients', label: 'Patients', adminOnly: false },
+  { id: 'appointments', label: 'Appointments', adminOnly: false },
+  { id: 'doctors', label: 'Doctors', adminOnly: false },
+  { id: 'insights', label: 'Insights', adminOnly: false },
+  { id: 'sqllab', label: 'SQL Lab', adminOnly: true },
+  { id: 'design', label: 'Design', adminOnly: true },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
+
+  const isAdmin = user?.role === 'Admin';
+  const visibleTabs = isAdmin ? ALL_TABS : ALL_TABS.filter((t) => !t.adminOnly);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -39,6 +42,18 @@ export default function App() {
       })
       .finally(() => setAuthChecking(false));
   }, []);
+
+  // Ensure non-admin users can never remain on admin-only tabs
+  useEffect(() => {
+    if (user && !isAdmin && (activeTab === 'sqllab' || activeTab === 'design')) {
+      setActiveTab('overview');
+    }
+  }, [user, isAdmin, activeTab]);
+
+  const handleAuthenticated = (authenticatedUser) => {
+    setUser(authenticatedUser);
+    setActiveTab('overview');
+  };
 
   const handleLogout = async () => {
     try {
@@ -60,7 +75,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <Login onAuthenticated={setUser} />;
+    return <Login onAuthenticated={handleAuthenticated} />;
   }
 
   return (
@@ -75,7 +90,7 @@ export default function App() {
           </div>
 
           <nav className="flex items-center gap-1 overflow-x-auto">
-            {TABS.map((tab) => {
+            {visibleTabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
                 <button
@@ -112,20 +127,22 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {activeTab === 'overview' && <Overview />}
+        {activeTab === 'overview' && <Overview user={user} onNavigate={setActiveTab} />}
         {activeTab === 'patients' && <Patients />}
         {activeTab === 'appointments' && <Appointments />}
         {activeTab === 'doctors' && <Doctors />}
         {activeTab === 'insights' && <Insights />}
-        {activeTab === 'sqllab' && <SqlLab />}
-        {activeTab === 'design' && <Design />}
+        {isAdmin && activeTab === 'sqllab' && <SqlLab />}
+        {isAdmin && activeTab === 'design' && <Design />}
       </main>
 
       {/* Minimal Footer */}
       <footer className="border-t border-[#E5E2DC] bg-white py-4">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#52525B] gap-2">
-          <span>CareLedger · Hospital Analytics &amp; DBMS</span>
-          <span className="font-mono">MongoDB Atlas · Express · React</span>
+          <span>CareLedger · Hospital Analytics &amp; Operations</span>
+          <span className="font-mono">
+            {isAdmin ? 'Admin View · MongoDB Atlas' : `${user.role} Workspace`}
+          </span>
         </div>
       </footer>
     </div>
